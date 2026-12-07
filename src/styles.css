@@ -1,0 +1,699 @@
+/* ============================================
+   Lyric Visualizer — Clean Minimal Design
+   White background, black text, Apple-like
+   ============================================ */
+
+/* Reset & Base */
+*, *::before, *::after {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+:root {
+  --font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  --color-black: #000000;
+  --color-white: #FFFFFF;
+  --color-gray-100: #F5F5F5;
+  --color-gray-200: #E5E5E5;
+  --color-gray-300: #D4D4D4;
+  --color-gray-400: #A3A3A3;
+  --color-gray-500: #737373;
+  --color-gray-600: #525252;
+  --color-gray-700: #404040;
+  --color-gray-800: #262626;
+  --color-gray-900: #171717;
+  --transition-smooth: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  font-family: var(--font-family);
+  background: var(--color-white);
+  color: var(--color-black);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  user-select: none;
+}
+
+/* ============================================
+   Screen Management
+   ============================================ */
+.screen {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.5s var(--transition-smooth);
+  overflow: visible;
+}
+
+.screen.active {
+  opacity: 1;
+  pointer-events: all;
+}
+
+#visualizer-screen {
+  overflow: visible;
+  clip-path: none;
+}
+
+/* ============================================
+   Upload Screen
+   ============================================ */
+.upload-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 60px;
+  text-align: center;
+}
+
+.upload-icon {
+  color: var(--color-gray-400);
+  margin-bottom: 8px;
+  transition: color 0.3s var(--transition-smooth), transform 0.3s var(--transition-smooth);
+}
+
+.upload-container:hover .upload-icon {
+  color: var(--color-black);
+  transform: translateY(-2px);
+}
+
+.upload-title {
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--color-black);
+}
+
+.upload-subtitle {
+  font-size: 15px;
+  font-weight: 400;
+  color: var(--color-gray-500);
+}
+
+.upload-formats {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--color-gray-400);
+  letter-spacing: 0.05em;
+}
+
+.browse-button {
+  margin-top: 16px;
+  padding: 10px 28px;
+  font-family: var(--font-family);
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--color-white);
+  background: var(--color-black);
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.2s var(--transition-smooth), transform 0.15s var(--transition-smooth);
+}
+
+.browse-button:hover {
+  background: var(--color-gray-800);
+  transform: scale(1.02);
+}
+
+.browse-button:active {
+  transform: scale(0.98);
+}
+
+/* Drag & Drop hover */
+body.drag-over .upload-container {
+  opacity: 0.6;
+}
+
+body.drag-over .upload-icon {
+  color: var(--color-black);
+  transform: translateY(-4px);
+}
+
+/* ============================================
+   Loading Screen
+   ============================================ */
+.loading-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+}
+
+.loading-spinner {
+  width: 32px;
+  height: 32px;
+  border: 2.5px solid var(--color-gray-200);
+  border-top-color: var(--color-black);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.loading-text {
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--color-black);
+}
+
+.loading-detail {
+  font-size: 13px;
+  color: var(--color-gray-400);
+}
+
+/* ============================================
+   Visualizer Screen
+   ============================================ */
+#canvas-container {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+
+#canvas-container canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+#top-controls {
+  position: absolute;
+  top: 18px;
+  left: 18px;
+  z-index: 12;
+  display: flex;
+  gap: 10px;
+}
+
+.queue-drawer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  height: 100%;
+  width: min(420px, 92vw);
+  background: rgba(255, 255, 255, 0.94);
+  border-left: 1px solid var(--color-gray-200);
+  z-index: 16;
+  transform: translateX(100%);
+  transition: transform 0.32s var(--transition-smooth);
+  backdrop-filter: blur(14px);
+  display: flex;
+  flex-direction: column;
+}
+
+.queue-drawer.open {
+  transform: translateX(0);
+}
+
+.queue-drawer-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  background: rgba(0, 0, 0, 0.14);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s var(--transition-smooth);
+}
+
+.queue-drawer-overlay.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.queue-drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 18px 14px;
+  border-bottom: 1px solid var(--color-gray-200);
+}
+
+.queue-drawer-title {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--color-gray-700);
+  text-transform: uppercase;
+}
+
+.queue-list {
+  overflow-y: auto;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.queue-item {
+  display: grid;
+  grid-template-columns: 56px 1fr;
+  gap: 12px;
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px solid var(--color-gray-200);
+  background: rgba(255, 255, 255, 0.82);
+  cursor: pointer;
+  transition: border-color 0.2s var(--transition-smooth), transform 0.16s var(--transition-smooth);
+}
+
+.queue-item:hover {
+  border-color: var(--color-gray-400);
+  transform: translateX(-2px);
+}
+
+.queue-item.active {
+  border-color: var(--color-black);
+  background: rgba(245, 245, 245, 0.95);
+}
+
+.queue-cover {
+  width: 56px;
+  height: 56px;
+  border-radius: 10px;
+  object-fit: cover;
+  background: var(--color-gray-200);
+}
+
+.queue-meta {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+}
+
+.queue-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-gray-900);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.queue-artist {
+  font-size: 11px;
+  color: var(--color-gray-500);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.queue-empty {
+  font-size: 12px;
+  color: var(--color-gray-500);
+  text-align: center;
+  padding: 20px 10px;
+}
+
+.top-control-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 40px;
+  height: 40px;
+  border: 1px solid var(--color-gray-200);
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--color-black);
+  border-radius: 10px;
+  padding: 0 12px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  transition: background 0.2s var(--transition-smooth), transform 0.15s var(--transition-smooth);
+}
+
+.top-control-btn:hover {
+  background: var(--color-white);
+  transform: translateY(-1px);
+}
+
+/* ============================================
+   Player Controls
+   ============================================ */
+#player-controls {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 10;
+  padding: 16px 24px 20px;
+  background: linear-gradient(transparent, rgba(255,255,255,0.95) 40%);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.controls-top {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.queue-pill-wrap {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+
+.queue-indicator {
+  font-size: 11px;
+  font-weight: 600;
+  color: #a8a8a8;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.52);
+  border: 1px solid rgba(210, 210, 210, 0.7);
+  letter-spacing: 0.04em;
+}
+
+.progress-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.time-display {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--color-gray-500);
+  font-variant-numeric: tabular-nums;
+  min-width: 36px;
+  text-align: center;
+}
+
+.progress-container {
+  flex: 1;
+  cursor: pointer;
+  padding: 6px 0;
+}
+
+.progress-track {
+  width: 100%;
+  height: 3px;
+  background: var(--color-gray-200);
+  border-radius: 2px;
+  position: relative;
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  background: var(--color-black);
+  border-radius: 2px;
+  width: 0%;
+  transition: width 0.1s linear;
+}
+
+.controls-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  position: relative;
+}
+
+.controls-left {
+  position: absolute;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.volume-label {
+  font-size: 11px;
+  line-height: 1;
+  color: var(--color-gray-500);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.volume-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 110px;
+  height: 16px;
+  background: transparent;
+  cursor: pointer;
+  --volume-pct: 100%;
+}
+
+.volume-slider::-webkit-slider-runnable-track {
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    var(--color-black) 0%,
+    var(--color-black) var(--volume-pct),
+    var(--color-gray-200) var(--volume-pct),
+    var(--color-gray-200) 100%
+  );
+}
+
+.volume-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--color-black);
+  border: none;
+  margin-top: -4px;
+  transition: transform 0.15s var(--transition-smooth);
+}
+
+.volume-slider:hover::-webkit-slider-thumb {
+  transform: scale(1.15);
+}
+
+.volume-slider::-moz-range-track {
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--color-gray-200);
+}
+
+.volume-slider::-moz-range-progress {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--color-black);
+}
+
+.volume-slider::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--color-black);
+  border: none;
+}
+
+.control-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  line-height: 0;
+  border: none;
+  background: transparent;
+  color: var(--color-black);
+  cursor: pointer;
+  border-radius: 50%;
+  transition: background 0.2s var(--transition-smooth);
+  font-family: var(--font-family);
+}
+
+.control-btn svg {
+  display: block;
+  flex-shrink: 0;
+}
+
+.control-btn:hover {
+  background: var(--color-gray-100);
+}
+
+.play-btn {
+  width: 48px;
+  height: 48px;
+  background: var(--color-black);
+  color: var(--color-white);
+}
+
+/* Optical horizontal centering for the right-pointing play triangle */
+#play-icon {
+  transform: translateX(2px);
+}
+
+.play-btn:hover {
+  background: var(--color-gray-800);
+}
+
+.mood-badge {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--color-gray-400);
+  text-transform: capitalize;
+  letter-spacing: 0.05em;
+  position: absolute;
+  right: 24px;
+}
+
+/* ============================================
+   Responsive
+   ============================================ */
+@media (max-width: 600px) {
+  .upload-container {
+    padding: 40px 24px;
+  }
+  .upload-title {
+    font-size: 22px;
+  }
+  #player-controls {
+    padding: 12px 16px 16px;
+  }
+  .controls-left {
+    position: static;
+    margin-right: auto;
+  }
+  .volume-slider {
+    width: 78px;
+  }
+  .queue-indicator {
+    font-size: 10px;
+    padding: 5px 11px;
+  }
+
+  .queue-drawer {
+    width: 100vw;
+  }
+}
+
+/* ============================================
+   Mood Background — Editorial Geometric Layer
+   Between canvas (z:0) and lyric stage (z:5)
+   ============================================ */
+#mood-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+/* ============================================
+   Lyric Stage — Kinetic Typography Engine
+   ============================================ */
+#lyric-stage {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: var(--lyrics-safe-bottom, 118px);
+  z-index: 5;
+  pointer-events: none;
+  overflow: visible;
+  /* Prevent clipping at edges */
+  clip-path: none;
+  /* Balanced padding for all text */
+  padding: 20px 30px;
+}
+
+/* Base lyric line — all templates share this foundation */
+.lyric-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  will-change: transform, opacity, filter, clip-path;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  color: #000;
+  line-height: 1.5;
+  white-space: nowrap;
+  word-break: normal;
+  overflow-wrap: normal;
+  text-wrap: nowrap;
+  padding: 8px 12px;
+  max-height: none;
+  overflow: visible;
+  pointer-events: none;
+  /* Prevent text from being clipped by parent */
+  clip-path: none;
+}
+
+.lyric-chunk {
+  display: inline-block;
+  white-space: nowrap;
+  transform-origin: center center;
+}
+
+/* Word spans for staggered animation */
+.lyric-word {
+  display: inline-block;
+  will-change: transform, opacity, filter;
+  margin-right: 0.2em;
+}
+
+/* ── Template A: Ambient / Ballad ────────────────
+   Romantic & Melancholic moods.
+   Light weight, large size, generous leading.
+   GSAP drives blur ↔ sharp + letter-spacing drift.
+   ─────────────────────────────────────────────── */
+.lyric-tmpl-a {
+  font-weight: 200;
+  font-size: clamp(32px, 6vw, 100px);
+  letter-spacing: -0.01em;
+}
+
+/* ── Template B: Groove ──────────────────────────
+   Dramatic mood.
+   Semi-bold, clip-path curtain reveal.
+   ─────────────────────────────────────────────── */
+.lyric-tmpl-b {
+  font-weight: 600;
+  font-size: clamp(36px, 6.5vw, 110px);
+  letter-spacing: -0.03em;
+}
+
+/* ── Template C: Dynamic ─────────────────────────
+   Energetic mood.
+   Ultra-heavy, hard snap-in, structural.
+   ─────────────────────────────────────────────── */
+.lyric-tmpl-c {
+  font-weight: 900;
+  font-size: clamp(44px, 8vw, 140px);
+  letter-spacing: -0.04em;
+}
+
+/* Ghost of the previous lyric line (above current) */
+.lyric-line.is-ghost {
+  font-size: 0.42em !important;
+  font-weight: 300 !important;
+  opacity: 0.22 !important;
+  pointer-events: none;
+  transition: opacity 0.4s ease;
+}
+
+/* Responsive: reduce font on small screens */
+@media (max-width: 600px) {
+  .lyric-tmpl-a { font-size: clamp(26px, 6vw, 70px); }
+  .lyric-tmpl-b { font-size: clamp(28px, 6.5vw, 80px); }
+  .lyric-tmpl-c { font-size: clamp(32px, 8vw, 100px); }
+}
